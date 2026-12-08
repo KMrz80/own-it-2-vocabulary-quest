@@ -1,0 +1,969 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Own It! 2 — Vocabulary Quest</title>
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #f0f3fa;
+    color: #202942;
+    font: 17px system-ui, sans-serif;
+}
+
+main {
+    max-width: 900px;
+    margin: auto;
+    padding: 24px 16px;
+}
+
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+h1 {
+    font-size: clamp(26px, 5vw, 38px);
+    margin: 8px 0;
+}
+
+small { color: #626e87; }
+
+nav, .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 18px 0;
+}
+
+button, select, input { font: inherit; }
+
+button, select {
+    border: 1px solid #d5dbea;
+    border-radius: 12px;
+    background: white;
+    color: #263557;
+    padding: 12px 16px;
+    cursor: pointer;
+}
+
+button:hover { border-color: #6554df; }
+
+button.active, button.primary {
+    background: #5946ce;
+    color: white;
+    border-color: #5946ce;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: default;
+}
+
+.panel {
+    background: white;
+    border-radius: 22px;
+    padding: 24px;
+    box-shadow: 0 5px 24px #23345a12;
+}
+
+.track {
+    height: 8px;
+    background: #e3e7f2;
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 10px 0 20px;
+}
+
+.bar {
+    height: 100%;
+    background: #6451d9;
+    transition: width .2s;
+}
+
+.flash {
+    min-height: 280px;
+    display: grid;
+    place-content: center;
+    text-align: center;
+    cursor: pointer;
+    border: 2px solid #e4e1fa;
+    border-radius: 18px;
+    background: #faf9ff;
+    padding: 24px;
+    width: 100%;
+}
+
+.word {
+    font-size: clamp(28px, 6vw, 46px);
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
+
+.hint {
+    color: #6a7187;
+    font-size: 14px;
+    margin: 12px 0;
+}
+
+.options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin: 20px 0;
+}
+
+.options button { min-height: 62px; }
+
+.good {
+    background: #d9f5e5 !important;
+    border-color: #26945e !important;
+    color: #165e3e !important;
+}
+
+.bad {
+    background: #ffe2e5 !important;
+    border-color: #cb5265 !important;
+    color: #8a2034 !important;
+}
+
+.feedback {
+    min-height: 28px;
+    font-weight: 600;
+    margin: 12px 0;
+}
+
+input {
+    width: 100%;
+    padding: 14px;
+    border: 2px solid #d5dbea;
+    border-radius: 12px;
+    margin: 16px 0 0;
+}
+
+.match {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.match div {
+    display: grid;
+    gap: 8px;
+}
+
+.match button {
+    min-height: 58px;
+    overflow-wrap: anywhere;
+}
+
+.picked { outline: 3px solid #6554df; }
+.done { visibility: hidden; }
+
+.vocab {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 12px;
+    border-bottom: 1px solid #e8ebf2;
+}
+
+.vocab button {
+    padding: 4px 8px;
+    margin-right: 8px;
+}
+
+@media(max-width: 450px) {
+    .panel { padding: 15px; }
+    .options { grid-template-columns: 1fr; }
+    button { padding: 10px; }
+    main { padding: 15px 10px; }
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<header>
+    <div>
+        <small>OWN IT! 2 / UNIT 2</small>
+        <h1>Vocabulary Quest</h1>
+    </div>
+    <button id="sound"
+        onclick="speak(current()?.[0])"
+        aria-label="Произнести слово">
+        🔊
+    </button>
+</header>
+
+<small>34 слова • English ↔ Русский</small>
+
+<nav id="nav"></nav>
+
+<div class="buttons">
+    <select id="scope" onchange="start(mode)">
+        <option value="all">Все 34 слова</option>
+        <option value="first">Часть 1 — 16 слов</option>
+        <option value="second">Часть 2 — 18 слов</option>
+        <option value="hard">Трудные слова</option>
+    </select>
+
+    <select id="direction" onchange="start(mode)">
+        <option value="en">English → Русский</option>
+        <option value="ru">Русский → English</option>
+    </select>
+</div>
+
+<section class="panel" id="app"></section>
+
+<p class="hint">
+    Прогресс сохраняется в этом браузере,
+    если доступно локальное хранилище.
+    Озвучка зависит от установленных голосов устройства.
+</p>
+
+</main>
+
+<script>
+
+const words = [
+
+    ["states", "штаты; государства",
+     "There are 50 states in the USA."],
+
+    ["furniture", "мебель",
+     "We bought new furniture."],
+
+    ["vehicle", "транспортное средство",
+     "A bus is a vehicle."],
+
+    ["deep", "глубокий",
+     "The lake is deep."],
+
+    ["shallow", "мелкий; неглубокий",
+     "The water is shallow here."],
+
+    ["adult", "взрослый",
+     "Ask an adult for help."],
+
+    ["diary", "дневник",
+     "I write in my diary."],
+
+    ["find", "находить",
+     "Can you find my keys?"],
+
+    ["muddy", "испачканный грязью; в грязи",
+     "My boots are muddy."],
+
+    ["wet", "мокрый",
+     "My jacket is wet."],
+
+    ["dirty", "грязный",
+     "Your hands are dirty."],
+
+    ["leave", "уходить; покидать; оставлять",
+     "We leave at eight."],
+
+    ["agree", "соглашаться",
+     "I agree with you."],
+
+    ["change", "менять; изменяться",
+     "Plans can change."],
+
+    ["survive", "выживать",
+     "How do animals survive in winter?"],
+
+    ["arrive", "прибывать",
+     "We arrive at noon."],
+
+    ["treasure", "сокровище",
+     "They found some treasure."],
+
+    ["expensive", "дорогой",
+     "This ring is expensive."],
+
+    ["to fill with", "наполнять чем-либо",
+     "They want to fill the box with gold."],
+
+    ["jewellery", "ювелирные украшения",
+     "She makes jewellery."],
+
+    ["diamonds", "бриллианты; алмазы",
+     "The ring has diamonds."],
+
+    ["gold", "золото",
+     "The crown is made of gold."],
+
+    ["bury", "закапывать; хоронить",
+     "Pirates bury treasure."],
+
+    ["to look for", "искать",
+     "We need to look for clues."],
+
+    ["below", "ниже; под",
+     "The village is below us."],
+
+    ["hiking", "пешие походы",
+     "We went hiking in the hills."],
+
+    ["camping", "отдых с палатками",
+     "We love camping in summer."],
+
+    ["clues", "подсказки; улики",
+     "The detective finds clues."],
+
+    ["possible", "возможный",
+     "Is it possible to go there?"],
+
+    ["the worst", "самый плохой; худший",
+     "It was the worst day."],
+
+    ["to hide", "прятать; прятаться",
+     "They want to hide the treasure."],
+
+    ["earrings", "серьги",
+     "She wears silver earrings."],
+
+    ["necklaces", "ожерелья; колье",
+     "These necklaces are beautiful."],
+
+    ["bracelets", "браслеты",
+     "They sell bracelets."]
+
+];
+
+const $ = id => document.getElementById(id);
+
+function shuffle(array) {
+    let a = [...array];
+
+    for (let i = a.length - 1; i > 0; i--) {
+        let j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+
+    return a;
+}
+
+let hard = new Set();
+let known = new Set();
+
+try {
+    hard = new Set(
+        JSON.parse(localStorage.getItem("oi2hard") || "[]")
+    );
+
+    known = new Set(
+        JSON.parse(localStorage.getItem("oi2known") || "[]")
+    );
+} catch(e) {}
+
+function save() {
+    try {
+        localStorage.setItem(
+            "oi2hard", JSON.stringify([...hard])
+        );
+
+        localStorage.setItem(
+            "oi2known", JSON.stringify([...known])
+        );
+    } catch(e) {}
+}
+
+function mark(word, ok) {
+    if (ok) {
+        hard.delete(word[0]);
+        known.add(word[0]);
+    } else {
+        hard.add(word[0]);
+        known.delete(word[0]);
+    }
+    save();
+}
+
+function speak(text) {
+    if (!text || !("speechSynthesis" in window)) return;
+
+    let u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-GB";
+    u.rate = 0.85;
+
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+}
+
+const modes = [
+    ["cards", "🗂 Карточки"],
+    ["quiz", "🎯 Тест"],
+    ["write", "✏️ Написание"],
+    ["match", "🧩 Пары"],
+    ["list", "📖 Словарь"]
+];
+
+let mode = "cards";
+let deck = [];
+let i = 0;
+let flipped = false;
+let locked = false;
+let correct = 0;
+let errors = new Set();
+let group = [];
+let right = [];
+let matched = new Set();
+let picked = null;
+let offset = 0;
+let grades = new Map();
+
+const current = () => deck[i];
+
+const en = () => $("direction").value === "en";
+
+const front = w => en() ? w[0] : w[1];
+const back = w => en() ? w[1] : w[0];
+
+function pool() {
+    switch ($("scope").value) {
+        case "first":
+            return words.slice(0, 16);
+
+        case "second":
+            return words.slice(16);
+
+        case "hard":
+            return words.filter(w => hard.has(w[0]));
+
+        default:
+            return words;
+    }
+}
+
+function start(m, custom) {
+
+    mode = m;
+    grades = new Map();
+    deck = shuffle(custom || pool());
+
+    i = 0;
+    correct = 0;
+    errors = new Set();
+    flipped = false;
+    locked = false;
+    offset = 0;
+    group = [];
+    matched = new Set();
+    picked = null;
+
+    $("direction").disabled =
+        m === "write" || m === "match" || m === "list";
+
+    $("sound").disabled =
+        m === "write" || m === "match" || m === "list";
+
+    $("nav").innerHTML = modes.map(([value, label]) => `
+        <button
+            class="${m === value ? 'active' : ''}"
+            onclick="start('${value}')">
+            ${label}
+        </button>
+    `).join("");
+
+    render();
+}
+
+function progress(n, total) {
+    return `
+        <small>
+            ${n} / ${total}
+            • Изучено: ${known.size}/34
+            • Трудных: ${hard.size}
+        </small>
+
+        <div class="track">
+            <div class="bar"
+                style="width:${100*n/Math.max(total,1)}%">
+            </div>
+        </div>
+    `;
+}
+
+function end() {
+
+    let e = [...errors];
+
+    $("app").innerHTML = `
+        <div style="text-align:center;padding:20px 0">
+
+            <div style="font-size:64px">🏆</div>
+
+            <h2>Great job!</h2>
+
+            <p>Раунд завершён!</p>
+
+            <h3>
+                ${mode === "match"
+                    ? "Все пары найдены!"
+                    : `Верно / знаю: ${correct} из ${deck.length}`}
+            </h3>
+
+            <p>
+                Слов для повторения: ${e.length}
+            </p>
+
+            <div class="buttons"
+                style="justify-content:center">
+
+                <button class="primary"
+                    onclick="start(mode)">
+                    Начать заново
+                </button>
+
+                ${e.length
+                    ? `<button onclick="repeatErrors()">
+                           Повторить ошибки
+                       </button>`
+                    : ""}
+
+            </div>
+        </div>
+    `;
+}
+
+function repeatErrors() {
+    start(mode, words.filter(w => errors.has(w[0])));
+}
+
+function render() {
+
+    let a = $("app");
+
+    if (!deck.length) {
+        a.innerHTML = `
+            <h2>Здесь пока нет слов</h2>
+            <p>
+                Выбери другой набор или отметь
+                трудные слова в карточках.
+            </p>
+        `;
+        return;
+    }
+
+    if (mode === "list") {
+
+        a.innerHTML = "<h2>Vocabulary List</h2>" +
+            deck.map(w => `
+                <div class="vocab">
+
+                    <span>
+                        <button onclick="speak('${w[0]}')">
+                            🔊
+                        </button>
+                        <b>${w[0]}</b>
+                    </span>
+
+                    <span>${w[1]}</span>
+
+                    <small style="grid-column:1/-1">
+                        ${w[2]}
+                    </small>
+
+                </div>
+            `).join("");
+
+        return;
+    }
+
+    if (mode === "match") {
+        renderMatch();
+        return;
+    }
+
+    if (i >= deck.length) {
+        end();
+        return;
+    }
+
+    let w = current();
+
+    a.innerHTML = progress(i, deck.length);
+
+    if (mode === "cards") {
+
+        a.innerHTML += `
+            <button class="flash" onclick="flip()">
+
+                <span class="word">
+                    ${flipped ? back(w) : front(w)}
+                </span>
+
+                <span class="hint">
+                    ${flipped
+                        ? w[2]
+                        : "Нажми, чтобы перевернуть карточку"}
+                </span>
+
+            </button>
+
+            <div class="buttons">
+
+                <button onclick="prev()">
+                    ← Назад
+                </button>
+
+                <button onclick="gradeCard(false)">
+                    🔄 Ещё учу
+                </button>
+
+                <button class="primary"
+                    onclick="gradeCard(true)">
+                    ✓ Знаю
+                </button>
+
+                <button onclick="next()">
+                    Пропустить →
+                </button>
+
+            </div>
+        `;
+
+    } else if (mode === "quiz") {
+
+        let opts = shuffle([
+            w,
+            ...shuffle(
+                words.filter(x =>
+                    x !== w && back(x) !== back(w)
+                )
+            ).slice(0, 3)
+        ]);
+
+        a.innerHTML += `
+            <small>Choose the correct translation</small>
+
+            <div class="word">${front(w)}</div>
+
+            <div class="options">
+
+                ${opts.map(x => `
+                    <button
+                        data-word="${x[0]}"
+                        onclick="answer(this)">
+                        ${back(x)}
+                    </button>
+                `).join("")}
+
+            </div>
+
+            <div id="feedback"
+                class="feedback"
+                aria-live="polite">
+            </div>
+
+            <button id="next"
+                class="primary"
+                disabled
+                onclick="next()">
+                Дальше →
+            </button>
+        `;
+
+    } else {
+
+        a.innerHTML += `
+
+            <small>Write the word in English</small>
+
+            <div class="word">${w[1]}</div>
+
+            <form onsubmit="checkWrite();return false">
+
+                <input id="typed"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    placeholder="Type in English…">
+
+                <div class="buttons">
+
+                    <button id="check"
+                        class="primary"
+                        type="submit">
+                        Проверить
+                    </button>
+
+                    <button type="button"
+                        onclick="checkWrite(true)">
+                        Не знаю
+                    </button>
+
+                </div>
+
+            </form>
+
+            <div id="feedback"
+                class="feedback"
+                aria-live="polite">
+            </div>
+
+            <button id="next"
+                disabled
+                onclick="next()">
+                Дальше →
+            </button>
+        `;
+
+        $("typed").focus();
+    }
+}
+
+function flip() {
+    flipped = !flipped;
+    render();
+}
+
+function prev() {
+    if (i > 0) i--;
+    flipped = false;
+    render();
+}
+
+function next() {
+    i++;
+    flipped = false;
+    locked = false;
+    render();
+}
+
+function gradeCard(ok) {
+
+    mark(current(), ok);
+    grades.set(current()[0], ok);
+
+    correct = [...grades.values()].filter(Boolean).length;
+
+    if (ok) {
+        errors.delete(current()[0]);
+    } else {
+        errors.add(current()[0]);
+    }
+
+    next();
+}
+
+function result(ok) {
+
+    locked = true;
+
+    mark(current(), ok);
+
+    if (ok) {
+        correct++;
+    } else {
+        errors.add(current()[0]);
+    }
+
+    $("feedback").textContent = ok
+        ? "✓ Excellent!"
+        : "Правильный ответ: " +
+            (mode === "write"
+                ? current()[0]
+                : back(current()));
+
+    $("feedback").style.color =
+        ok ? "#15803d" : "#b91c1c";
+
+    $("next").disabled = false;
+}
+
+function answer(button) {
+
+    if (locked) return;
+
+    let ok = button.dataset.word === current()[0];
+
+    document.querySelectorAll(".options button")
+        .forEach(x => {
+
+            x.disabled = true;
+
+            if (x.dataset.word === current()[0]) {
+                x.classList.add("good");
+            }
+        });
+
+    if (!ok) button.classList.add("bad");
+
+    result(ok);
+}
+
+function checkWrite(skip = false) {
+
+    if (locked) return;
+
+    let v = $("typed").value
+        .toLowerCase()
+        .trim()
+        .replace(/\s+/g, " ");
+
+    let target = current()[0];
+
+    if (!v && !skip) return;
+
+    let ok = !skip && (
+        v === target ||
+        v === target.replace(/^to /, "") ||
+        (target === "jewellery" && v === "jewelry")
+    );
+
+    $("typed").disabled = true;
+    $("check").disabled = true;
+
+    $("typed").classList.add(ok ? "good" : "bad");
+
+    result(ok);
+}
+
+function renderMatch() {
+
+    if (offset >= deck.length) {
+        end();
+        return;
+    }
+
+    if (!group.length) {
+
+        group = deck.slice(offset, offset + 6);
+        right = shuffle(group);
+        matched = new Set();
+        picked = null;
+    }
+
+    let cell = (w, side) => `
+        <button
+            class="
+                ${matched.has(w[0]) ? 'done' : ''}
+                ${picked &&
+                  picked.w === w &&
+                  picked.side === side ? 'picked' : ''}
+            "
+            onclick="pick('${w[0]}','${side}')">
+
+            ${side === "l" ? w[0] : w[1]}
+
+        </button>
+    `;
+
+    $("app").innerHTML =
+
+        progress(offset + matched.size, deck.length) +
+
+        `
+        <h2>Match the words!</h2>
+
+        <p class="hint">
+            Нажми на английское слово и его перевод.
+        </p>
+
+        <div class="match">
+
+            <div>
+                ${group.map(w => cell(w, "l")).join("")}
+            </div>
+
+            <div>
+                ${right.map(w => cell(w, "r")).join("")}
+            </div>
+
+        </div>
+
+        <div id="feedback"
+            class="feedback"
+            aria-live="polite">
+        </div>
+
+        ${matched.size === group.length
+            ? `<button class="primary"
+                    onclick="nextGroup()">
+                    Продолжить →
+               </button>`
+            : ""}
+    `;
+}
+
+function pick(key, side) {
+
+    let w = group.find(x => x[0] === key);
+
+    if (matched.has(key)) return;
+
+    if (!picked || picked.side === side) {
+
+        picked = {w, side};
+        renderMatch();
+        return;
+    }
+
+    let ok = picked.w === w;
+
+    if (ok) {
+
+        matched.add(key);
+
+        if (!errors.has(key)) mark(w, true);
+
+    } else {
+
+        errors.add(w[0]);
+        errors.add(picked.w[0]);
+
+        mark(w, false);
+        mark(picked.w, false);
+    }
+
+    picked = null;
+
+    renderMatch();
+
+    $("feedback").textContent =
+        ok ? "✓ Well done!" : "Try again!";
+
+    $("feedback").style.color =
+        ok ? "#15803d" : "#b91c1c";
+}
+
+function nextGroup() {
+    offset += group.length;
+    group = [];
+    renderMatch();
+}
+
+document.addEventListener("keydown", function(e) {
+
+    if (e.target.tagName === "INPUT" ||
+        e.target.tagName === "SELECT" ||
+        e.target.tagName === "BUTTON") return;
+
+    if (mode === "cards" && i < deck.length) {
+
+        if (e.code === "Space") {
+            e.preventDefault();
+            flip();
+        }
+
+        if (e.key === "ArrowRight") next();
+        if (e.key === "ArrowLeft") prev();
+    }
+
+});
+
+start("cards");
+
+</script>
+</body>
+</html>
