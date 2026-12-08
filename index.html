@@ -223,6 +223,7 @@ input {
 
 <section class="panel" id="app"></section>
 
+<p id="speech-status" class="hint" role="status" aria-live="polite"></p>
 <p class="hint">
     Прогресс сохраняется в этом браузере,
     если доступно локальное хранилище.
@@ -389,14 +390,33 @@ function mark(word, ok) {
 }
 
 function speak(text) {
-    if (!text || !("speechSynthesis" in window)) return;
+    const status = $("speech-status");
+    if (!text) return;
+    if (!("speechSynthesis" in window) ||
+        !("SpeechSynthesisUtterance" in window)) {
+        status.textContent = "Озвучка недоступна в этом браузере. Попробуйте открыть тренажёр в Chrome или Edge.";
+        return;
+    }
 
-    let u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-GB";
-    u.rate = 0.85;
+    status.textContent = "";
+    const synthesis = window.speechSynthesis;
+    const voices = synthesis.getVoices();
+    const voice = voices.find(v => /^en-GB\b/i.test(v.lang)) ||
+        voices.find(v => /^en-US\b/i.test(v.lang)) ||
+        voices.find(v => /^en(?:-|$)/i.test(v.lang));
+    const utterance = new SpeechSynthesisUtterance(text);
+    if (voice) utterance.voice = voice;
+    utterance.lang = voice ? voice.lang : "en-US";
+    utterance.rate = 0.85;
+    utterance.onerror = event => {
+        if (event.error !== "interrupted" && event.error !== "canceled") {
+            status.textContent = "Не удалось произнести слово. Проверьте звук и доступность английского голоса в браузере.";
+        }
+    };
 
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
+    synthesis.cancel();
+    synthesis.resume();
+    synthesis.speak(utterance);
 }
 
 const modes = [
@@ -561,7 +581,8 @@ function render() {
                 <div class="vocab">
 
                     <span>
-                        <button onclick="speak('${w[0]}')">
+                        <button onclick="speak('${w[0]}')"
+                            aria-label="Произнести ${w[0]}">
                             🔊
                         </button>
                         <b>${w[0]}</b>
@@ -626,7 +647,7 @@ function render() {
                 </button>
 
                 <button onclick="next()">
-                    Пропустить →
+                    Далее →
                 </button>
 
             </div>
