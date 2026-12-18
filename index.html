@@ -174,6 +174,8 @@ input {
     border-bottom: 1px solid #e8ebf2;
 }
 
+.vocab[hidden] { display: none; }
+
 .vocab button {
     padding: 4px 8px;
     margin-right: 8px;
@@ -440,6 +442,9 @@ let matched = new Set();
 let picked = null;
 let offset = 0;
 let grades = new Map();
+let reviewWords = [];
+let responses = new Map();
+let questionOptions = new Map();
 
 const current = () => deck[i];
 
@@ -468,6 +473,8 @@ function start(m, custom) {
 
     mode = m;
     grades = new Map();
+    responses = new Map();
+    questionOptions = new Map();
     deck = shuffle(custom || pool());
 
     i = 0;
@@ -515,7 +522,8 @@ function progress(n, total) {
 
 function end() {
 
-    let e = [...errors];
+    reviewWords = deck.filter(w => errors.has(w[0]) || hard.has(w[0]));
+    let e = reviewWords;
 
     $("app").innerHTML = `
         <div style="text-align:center;padding:20px 0">
@@ -533,7 +541,7 @@ function end() {
             </h3>
 
             <p>
-                Слов для повторения: ${e.length}
+                Слов, которые стоит повторить: ${e.length}
             </p>
 
             <div class="buttons"
@@ -546,7 +554,7 @@ function end() {
 
                 ${e.length
                     ? `<button onclick="repeatErrors()">
-                           Повторить ошибки
+                           Повторить трудные слова
                        </button>`
                     : ""}
 
@@ -556,7 +564,19 @@ function end() {
 }
 
 function repeatErrors() {
-    start(mode, words.filter(w => errors.has(w[0])));
+    start(mode, reviewWords);
+}
+
+function filterVocabulary(value) {
+    const query = value.trim().toLocaleLowerCase();
+    let count = 0;
+    document.querySelectorAll('[data-vocab-index]').forEach(row => {
+        const word = deck[Number(row.dataset.vocabIndex)];
+        const matches = word.join(' ').toLocaleLowerCase().includes(query);
+        row.hidden = !matches;
+        if (matches) count++;
+    });
+    $("vocab-count").textContent = count ? `Найдено: ${count} из ${deck.length}` : 'Ничего не найдено.';
 }
 
 function render() {
@@ -575,28 +595,12 @@ function render() {
     }
 
     if (mode === "list") {
-
-        a.innerHTML = "<h2>Vocabulary List</h2>" +
-            deck.map(w => `
-                <div class="vocab">
-
-                    <span>
-                        <button onclick="speak('${w[0]}')"
-                            aria-label="Произнести ${w[0]}">
-                            🔊
-                        </button>
-                        <b>${w[0]}</b>
-                    </span>
-
-                    <span>${w[1]}</span>
-
-                    <small style="grid-column:1/-1">
-                        ${w[2]}
-                    </small>
-
-                </div>
-            `).join("");
-
+        a.innerHTML = '<h2>Vocabulary List</h2><input id="vocab-search" type="search" placeholder="Найти слово или перевод" aria-label="Найти слово или перевод" oninput="filterVocabulary(this.value)"><p id="vocab-count" class="hint" aria-live="polite"></p>' +
+            deck.map((w, index) => `<div class="vocab" data-vocab-index="${index}">
+                <span><button onclick="speak('${w[0]}')" aria-label="Произнести ${w[0]}">🔊</button><b>${w[0]}</b></span>
+                <span>${w[1]}</span><small style="grid-column:1/-1">${w[2]}</small>
+            </div>`).join("");
+        filterVocabulary('');
         return;
     }
 
@@ -655,14 +659,11 @@ function render() {
 
     } else if (mode === "quiz") {
 
-        let opts = shuffle([
-            w,
-            ...shuffle(
-                words.filter(x =>
-                    x !== w && back(x) !== back(w)
-                )
-            ).slice(0, 3)
-        ]);
+        let opts = questionOptions.get(w[0]);
+        if (!opts) {
+            opts = shuffle([w, ...shuffle(words.filter(x => x !== w && back(x) !== back(w))).slice(0, 3)]);
+            questionOptions.set(w[0], opts);
+        }
 
         a.innerHTML += `
             <small>Choose the correct translation</small>
@@ -686,6 +687,7 @@ function render() {
                 aria-live="polite">
             </div>
 
+            <button onclick="prev()" ${i === 0 ? 'disabled' : ''}>← Назад</button>
             <button id="next"
                 class="primary"
                 disabled
@@ -693,6 +695,7 @@ function render() {
                 Дальше →
             </button>
         `;
+        restoreResponse();
 
     } else {
 
@@ -732,6 +735,7 @@ function render() {
                 aria-live="polite">
             </div>
 
+            <button onclick="prev()" ${i === 0 ? 'disabled' : ''}>← Назад</button>
             <button id="next"
                 disabled
                 onclick="next()">
@@ -739,8 +743,30 @@ function render() {
             </button>
         `;
 
-        $("typed").focus();
+        restoreResponse();
+        if (!locked) $("typed").focus();
     }
+}
+
+function restoreResponse() {
+    const r = responses.get(current()[0]);
+    if (!r || r.mode !== mode) return;
+    locked = true;
+    if (mode === "quiz") {
+        document.querySelectorAll(".options button").forEach(button => {
+            button.disabled = true;
+            if (button.dataset.word === current()[0]) button.classList.add("good");
+            if (!r.ok && button.dataset.word === r.selected) button.classList.add("bad");
+        });
+    } else {
+        $("typed").value = r.value;
+        $("typed").disabled = true;
+        $("check").disabled = true;
+        $("typed").classList.add(r.ok ? "good" : "bad");
+    }
+    $("feedback").textContent = r.ok ? "✓ Excellent!" : "Правильный ответ: " + (mode === "write" ? current()[0] : back(current()));
+    $("feedback").style.color = r.ok ? "#15803d" : "#b91c1c";
+    $("next").disabled = false;
 }
 
 function flip() {
@@ -750,6 +776,7 @@ function flip() {
 
 function prev() {
     if (i > 0) i--;
+    locked = false;
     flipped = false;
     render();
 }
@@ -783,11 +810,10 @@ function result(ok) {
 
     mark(current(), ok);
 
-    if (ok) {
-        correct++;
-    } else {
-        errors.add(current()[0]);
-    }
+    grades.set(current()[0], ok);
+    correct = [...grades.values()].filter(Boolean).length;
+    if (ok) errors.delete(current()[0]);
+    else errors.add(current()[0]);
 
     $("feedback").textContent = ok
         ? "✓ Excellent!"
@@ -807,6 +833,7 @@ function answer(button) {
     if (locked) return;
 
     let ok = button.dataset.word === current()[0];
+    responses.set(current()[0], {mode: "quiz", ok, selected: button.dataset.word});
 
     document.querySelectorAll(".options button")
         .forEach(x => {
@@ -842,6 +869,7 @@ function checkWrite(skip = false) {
         (target === "jewellery" && v === "jewelry")
     );
 
+    responses.set(current()[0], {mode: "write", ok, value: v});
     $("typed").disabled = true;
     $("check").disabled = true;
 
